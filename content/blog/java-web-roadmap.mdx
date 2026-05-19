@@ -1,0 +1,118 @@
+---
+title: "Java Web 学习路线：从课程设计到完整项目"
+date: "2026-05-18"
+category: "Java Web"
+tags: ["Java", "Spring Boot", "MySQL", "Redis", "Web开发", "后端"]
+summary: "从大学生的视角梳理 Java Web 学习路线，包括基础语法、数据库、Spring Boot、Redis 缓存、接口设计、登录注册和云部署。"
+---
+
+## 我的 Java Web 学习路线
+
+作为一名大学生，Java Web 可能是我们最早接触的后端开发方向。从课堂上的 Servlet 到课程设计中的完整系统，我梳理了自己的学习路线。
+
+## 第一阶段：Java 基础
+
+在开始 Java Web 之前，需要先掌握 Java 基础：
+
+- Java 面向对象编程
+- 集合框架
+- 异常处理
+- IO 流
+- 泛型与注解
+
+## 第二阶段：数据库基础
+
+Web 开发离不开数据存储：
+
+### MySQL
+
+- SQL 基础语法（CRUD）
+- 表设计与外键约束
+- 索引与查询优化
+- 事务与锁
+
+### Redis
+
+- 五种基本数据类型
+- 缓存穿透、击穿、雪崩
+- 分布式锁
+
+## 第三阶段：Spring Boot
+
+Spring Boot 是当前 Java Web 开发的主流框架：
+
+### 核心概念
+
+```java
+@RestController
+@RequestMapping("/api/products")
+public class ProductController {
+
+    @Autowired
+    private ProductService productService;
+
+    @GetMapping
+    public Result<List<Product>> list() {
+        return Result.success(productService.findAll());
+    }
+
+    @PostMapping
+    public Result<Product> create(@RequestBody Product product) {
+        return Result.success(productService.save(product));
+    }
+}
+```
+
+### 学习重点
+
+1. **Spring MVC** - 请求处理流程
+2. **MyBatis / MyBatis-Plus** - 数据库操作
+3. **Spring Security / JWT** - 登录认证
+4. **Validation** - 参数校验
+
+## 第四阶段：项目实战
+
+### 常见功能模块
+
+一个完整的 Java Web 项目通常包含：
+
+- **用户模块**：注册、登录、权限管理
+- **CRUD 模块**：商品的增删改查
+- **文件上传**：图片、文档的管理
+- **接口文档**：Swagger / Knife4j
+- **日志系统**：操作日志记录
+
+### 项目结构示例
+
+```
+src/main/java/
+├── config/          # 配置类
+├── controller/      # 控制器
+├── service/         # 业务层
+│   └── impl/
+├── mapper/          # 数据访问层
+├── entity/          # 实体类
+├── dto/             # 数据传输对象
+└── utils/           # 工具类
+```
+
+## 第五阶段：部署上线
+
+学完开发后，要让项目真正跑起来：
+
+### 部署方式
+
+| 方案 | 说明 |
+|------|------|
+| 云服务器 + JAR 包 | 传统方式，手动部署 |
+| Docker 容器化 | 标准化部署 |
+| 云平台部署 | 阿里云 / 腾讯云一键部署 |
+
+## 给同学的建议
+
+1. **不要只学理论**：每个知识点都要写代码验证
+2. **从课程设计做起**：把课程设计当成真实项目来做
+3. **多看优秀项目**：在 GitHub 上找优秀的 Java 项目学习
+4. **写技术笔记**：把踩过的坑记录下来
+
+Java Web 的学习是一个长期积累的过程，不要急于求成。从简单的 CRUD 开始，逐步加入缓存、消息队列、微服务等进阶内容。
