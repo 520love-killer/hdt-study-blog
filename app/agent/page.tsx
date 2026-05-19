@@ -37,7 +37,7 @@ export default function AgentPage() {
   const isMisconfigured = status?.misconfigured;
 
   return (
-    <div className="section-container !py-8 sm:!py-12">
+    <div className="section-container !py-8 sm:!py-12 h-screen overflow-hidden flex flex-col">
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -58,13 +58,13 @@ export default function AgentPage() {
       </motion.div>
 
       {/* Main Layout */}
-      <div className="grid lg:grid-cols-[300px_1fr] gap-6 max-w-6xl mx-auto">
+      <div className="grid lg:grid-cols-[300px_1fr] gap-6 max-w-6xl mx-auto w-full flex-1 overflow-hidden">
         {/* Left Sidebar */}
         <motion.aside
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.5, delay: 0.2 }}
-          className="space-y-4"
+          className="space-y-4 overflow-y-auto"
         >
           {/* Current Role Card */}
           <div className="glass-card p-5">
@@ -173,7 +173,7 @@ export default function AgentPage() {
                 if (textarea) {
                   textarea.value = q;
                   textarea.dispatchEvent(new Event("input", { bubbles: true }));
-                  textarea.focus();
+                  textarea.focus({ preventScroll: true });
                 }
               }}
             />
@@ -185,7 +185,7 @@ export default function AgentPage() {
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="glass-card overflow-hidden flex flex-col min-h-[600px]"
+          className="glass-card overflow-hidden flex flex-col min-h-0"
         >
           <AgentChat selectedRole={selectedRole} />
         </motion.div>

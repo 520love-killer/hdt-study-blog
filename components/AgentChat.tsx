@@ -43,6 +43,10 @@ function getModeLabel(mode?: string) {
   }
 }
 
+function isConversationMessage(m: Message) {
+  return !m.id.startsWith("welcome");
+}
+
 export default function AgentChat({ selectedRole }: AgentChatProps) {
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -54,13 +58,15 @@ export default function AgentChat({ selectedRole }: AgentChatProps) {
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = messagesContainerRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   };
 
+  // 消息更新时自动滚动（仅滚动消息容器，不影响页面）
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
@@ -69,20 +75,27 @@ export default function AgentChat({ selectedRole }: AgentChatProps) {
     const trimmed = input.trim();
     if (!trimmed || loading) return;
 
+    // 构建历史（当前对话中已完成的消息，不包括欢迎消息）
+    const history = messages
+      .filter(isConversationMessage)
+      .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+
     const userMsg: Message = {
-      id: Date.now().toString(),
+      id: `user-${Date.now()}`,
       role: "user",
       content: trimmed,
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    const assistantId = `assistant-${Date.now() + 1}`;
+    const assistantPlaceholder: Message = {
+      id: assistantId,
+      role: "assistant",
+      content: "",
+    };
+
+    setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
     setInput("");
     setLoading(true);
-
-    // 构建历史记录
-    const history = messages
-      .filter((m) => m.id !== "welcome")
-      .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
 
     try {
       const res = await fetch("/api/agent/chat", {
@@ -95,29 +108,82 @@ export default function AgentChat({ selectedRole }: AgentChatProps) {
         }),
       });
 
-      const data = await res.json();
+      if (!res.ok || !res.body) {
+        throw new Error(`HTTP ${res.status}`);
+      }
 
-      const assistantMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: data.answer || "抱歉，处理请求时出错了。",
-        sources: data.sources || [],
-        mode: data.mode,
-        errorMessage: data.errorMessage,
-      };
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
 
-      setMessages((prev) => [...prev, assistantMsg]);
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: (Date.now() + 1).toString(),
-          role: "assistant",
-          content:
-            "抱歉，连接 AI 助手时遇到网络错误。请检查网络连接后重试。",
-          mode: "error-fallback",
-        },
-      ]);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        // SSE events are separated by \n\n
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() || "";
+
+        for (const part of parts) {
+          const line = part.trim();
+          if (!line.startsWith("data: ")) continue;
+
+          try {
+            const event = JSON.parse(line.slice(6));
+
+            if (event.type === "chunk") {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? { ...m, content: m.content + (event.content || "") }
+                    : m
+                )
+              );
+            } else if (event.type === "done") {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        sources: event.sources || [],
+                        mode: event.mode,
+                      }
+                    : m
+                )
+              );
+            } else if (event.type === "error") {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? { ...m, errorMessage: event.message }
+                    : m
+                )
+              );
+            }
+          } catch {
+            // skip unparseable SSE lines
+          }
+        }
+      }
+    } catch (error) {
+      const errMsg =
+        error instanceof Error ? error.message : "未知错误";
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId
+            ? {
+                ...m,
+                content:
+                  m.content ||
+                  "抱歉，连接 AI 助手时遇到网络错误。请检查网络连接后重试。",
+                mode: "error-fallback",
+                errorMessage: `网络错误：${errMsg}`,
+              }
+            : m
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -143,7 +209,7 @@ export default function AgentChat({ selectedRole }: AgentChatProps) {
   return (
     <div className="flex flex-col h-full">
       {/* Chat Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 space-y-6 min-h-[400px] max-h-[60vh] sm:max-h-[65vh]">
+      <div ref={messagesContainerRef} className="flex-1 overflow-y-auto px-4 py-6 space-y-6">
         <AnimatePresence>
           {messages.map((msg) => {
             const modeInfo = getModeLabel(msg.mode);
@@ -171,9 +237,15 @@ export default function AgentChat({ selectedRole }: AgentChatProps) {
                   >
                     {msg.role === "assistant" ? (
                       <div className="prose prose-invert prose-sm max-w-none">
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                          {msg.content}
-                        </ReactMarkdown>
+                        {msg.content ? (
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {msg.content}
+                          </ReactMarkdown>
+                        ) : (
+                          <span className="text-gray-500 italic">
+                            思考中...
+                          </span>
+                        )}
                       </div>
                     ) : (
                       <p className="text-sm text-gray-200 whitespace-pre-wrap">
@@ -248,7 +320,6 @@ export default function AgentChat({ selectedRole }: AgentChatProps) {
           </motion.div>
         )}
 
-        <div ref={messagesEndRef} />
       </div>
 
       {/* Input Area */}
